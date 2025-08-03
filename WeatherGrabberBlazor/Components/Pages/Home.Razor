@@ -1,0 +1,94 @@
+﻿@page "/"
+@using BlazorBootstrap
+@using WeatherGrabber.Models
+@using WeatherGrabber.Data
+@using Microsoft.EntityFrameworkCore
+@inject WeatherContext WeatherContext
+@rendermode InteractiveServer
+
+<LineChart @ref="lineChart" />
+
+@code {
+    private LineChart lineChart = default!;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await RenderTemperatureChartAsync();
+        }
+
+        await base.OnAfterRenderAsync(firstRender);
+    }
+
+    private async Task RenderTemperatureChartAsync()
+    {
+        // Города, которые хотим отобразить
+        var cities = new[] { "Moscow", "Blagoveshchensk", "Volgograd" };
+
+        // Словарь: город -> список последних 10 температур
+        var cityData = new Dictionary<string, List<double?>>();
+
+        foreach (var city in cities)
+        {
+            var temps = await WeatherContext.WeatherHistory
+                .Where(w => w.City.ToLower() == city.ToLower())
+                .OrderByDescending(w => w.TimestampUtc)
+                .Take(10)
+                .OrderBy(w => w.TimestampUtc) // Чтобы шли по порядку слева направо
+                .Select(w => (double?)w.Temperature)
+                .ToListAsync();
+
+            // Если данных меньше 10 — заполним null'ами (для согласованности)
+            while (temps.Count < 10)
+                temps.Insert(0, null);
+
+            cityData[city] = temps;
+        }
+
+        // Метки по оси X (можно заменить на даты, если нужно)
+        var labels = Enumerable.Range(1, 10).Select(i => $"Запись {i}").ToList();
+
+        // Подготовка данных для графика
+        var datasets = new List<IChartDataset>();
+
+        var colors = new Dictionary<string, string>
+        {
+            { "Moscow", "rgb(255, 99, 132)" },       // Красный
+            { "Blagoveshchensk", "rgb(54, 162, 235)" }, // Синий
+            { "Volgograd", "rgb(255, 205, 86)" }      // Жёлтый
+        };
+
+        foreach (var city in cities)
+        {
+            datasets.Add(new LineChartDataset
+            {
+                Label = city,
+                Data = cityData[city],
+                BackgroundColor = colors[city],
+                BorderColor = colors[city],
+                BorderWidth = 2,
+                HoverBorderWidth = 4,
+            });
+        }
+
+        var data = new ChartData
+        {
+            Labels = labels,
+            Datasets = datasets
+        };
+
+        var options = new LineChartOptions();
+        options.Interaction.Mode = InteractionMode.Index;
+        options.Plugins.Title!.Text = "Температура: последние 10 записей";
+        options.Plugins.Title.Display = true;
+        options.Plugins.Title.Font = new ChartFont { Size = 18 };
+
+        options.Responsive = true;
+
+        options.Scales.X!.Title = new ChartAxesTitle { Text = "Записи (по времени)", Display = true };
+        options.Scales.Y!.Title = new ChartAxesTitle { Text = "Температура (°C)", Display = true };
+
+        await lineChart.InitializeAsync(data, options);
+    }
+}
