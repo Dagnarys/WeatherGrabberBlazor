@@ -78,4 +78,13 @@
 
 Для перехода на страницу с запросом GET города Москва 20 последних записей http://localhost:5000/weather/Moscow
 
-Для перехода на страницу с запросом GET города Москва последней записи http://localhost:5000/weather/Moscow
+Для перехода на страницу с запросом GET города Москва последней записи http://localhost:5000/weather/Moscow/latest
+
+### 4. Примеры запросов к API
+http://localhost:5000/weather/Moscow
+
+![http://localhost:5000/weather/Moscow](image-4.png)
+
+http://localhost:5000/weather/Moscow/latest
+
+![http://localhost:5000/weather/Moscow/latest](image-1.png)
